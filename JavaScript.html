@@ -1,0 +1,90 @@
+<script>
+    function renderRules(rules) {
+        const container = document.getElementById('rules');
+        container.innerHTML = '';
+
+        rules.forEach(rule => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'rule';
+            wrapper.dataset.ruleId = rule.id;
+
+            const enabledChecked = rule.config.enabled ? 'checked' : '';
+
+            let fieldsHtml = '';
+            rule.fields.forEach(field => {
+                const value = rule.config[field.key];
+                if (field.type === 'boolean') {
+                    fieldsHtml += `
+            <div class="field">
+              <label for="${rule.id}_${field.key}">${field.label}</label>
+              <input type="checkbox" id="${rule.id}_${field.key}" data-key="${field.key}" data-type="boolean" ${value ? 'checked' : ''}>
+            </div>`;
+                } else if (field.type === 'number') {
+                    fieldsHtml += `
+            <div class="field">
+              <label for="${rule.id}_${field.key}">${field.label}</label>
+              <input type="number" id="${rule.id}_${field.key}" data-key="${field.key}" data-type="number" value="${value}">
+            </div>`;
+                } else {
+                    fieldsHtml += `
+            <div class="field">
+              <label for="${rule.id}_${field.key}">${field.label}</label>
+              <input type="text" id="${rule.id}_${field.key}" data-key="${field.key}" data-type="string" value="${value}">
+            </div>`;
+                }
+            });
+
+            wrapper.innerHTML = `
+        <div class="rule-header">
+          <h2>${rule.label}</h2>
+          <label>
+            <input type="checkbox" class="rule-enabled" ${enabledChecked}> Enabled
+          </label>
+        </div>
+        <p class="rule-description">${rule.description}</p>
+        ${fieldsHtml}
+        <div class="save-row">
+          <button class="save-btn">Save</button>
+          <span class="status"></span>
+        </div>
+      `;
+
+            wrapper.querySelector('.save-btn').addEventListener('click', () => saveRule(rule.id, wrapper));
+            container.appendChild(wrapper);
+        });
+    }
+
+    function saveRule(ruleId, wrapper) {
+        const values = { enabled: wrapper.querySelector('.rule-enabled').checked };
+
+        wrapper.querySelectorAll('[data-key]').forEach(input => {
+            const key = input.dataset.key;
+            const type = input.dataset.type;
+            if (type === 'boolean') {
+                values[key] = input.checked;
+            } else if (type === 'number') {
+                values[key] = Number(input.value);
+            } else {
+                values[key] = input.value;
+            }
+        });
+
+        const status = wrapper.querySelector('.status');
+        status.textContent = 'Saving…';
+
+        google.script.run
+            .withSuccessHandler(() => {
+                status.textContent = 'Saved';
+                setTimeout(() => { status.textContent = ''; }, 2000);
+            })
+            .withFailureHandler(err => {
+                status.style.color = '#d93025';
+                status.textContent = 'Error: ' + err.message;
+            })
+            .saveRuleConfig(ruleId, values);
+    }
+
+    google.script.run
+        .withSuccessHandler(renderRules)
+        .getSettingsData();
+</script>
